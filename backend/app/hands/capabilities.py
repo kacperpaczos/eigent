@@ -146,7 +146,9 @@ def detect_capabilities(config: dict | None = None) -> BrainCapabilities:
 
     if deployment in DEPLOYMENT_FULL:
         # local/cloud VM -> full capabilities
-        in_docker = _is_running_in_docker()
+        # If EIGENT_DEPLOYMENT_TYPE is explicitly set (e.g. "local"), trust it and
+        # skip Docker auto-detection — the operator chose this mode intentionally.
+        in_docker = _is_running_in_docker() and not deployment
         if in_docker:
             logger.info("Brain running in Docker, using limited capabilities")
             deployment = "docker"

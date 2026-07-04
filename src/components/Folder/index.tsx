@@ -929,20 +929,34 @@ export default function Folder({ data: _data }: { data?: Agent }) {
 
       const loadRemoteContent = async () => {
         try {
-          const resp = await fetch(file.path);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const contentType = resp.headers.get('content-type') || '';
+          const PREVIEW_HTML_TYPES = new Set([
+            'xlsx', 'xls', 'csv', 'docx', 'doc', 'pptx',
+          ]);
           let content: string;
-          if (file.type === 'pdf' || contentType.includes('application/pdf')) {
-            const blob = await resp.blob();
-            content = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result as string);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            });
+          if (PREVIEW_HTML_TYPES.has(file.type)) {
+            const previewUrl = file.path.replace(
+              '/files/stream?',
+              '/files/preview-html?'
+            );
+            const resp = await fetch(previewUrl);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            content = data.content ?? '';
           } else {
-            content = await resp.text();
+            const resp = await fetch(file.path);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const contentType = resp.headers.get('content-type') || '';
+            if (file.type === 'pdf' || contentType.includes('application/pdf')) {
+              const blob = await resp.blob();
+              content = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result as string);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+              });
+            } else {
+              content = await resp.text();
+            }
           }
           setSelectedFile({ ...file, content });
           rememberSelectedFile(file);

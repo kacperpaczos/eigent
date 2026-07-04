@@ -16,6 +16,7 @@ import { fetchGet, getBaseURL } from '@/api/http';
 import { useHost } from '@/host';
 import { filterVisibleAgentFiles } from '@/lib/agentFileFilters';
 import { useAuthStore } from '@/store/authStore';
+import { useSpaceStore } from '@/store/spaceStore';
 import { ChatTaskStatus } from '@/types/constants';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -61,6 +62,7 @@ export function useProjectOutputFiles(
 ): FileInfo[] {
   const host = useHost();
   const email = useAuthStore((s) => s.email);
+  const activeSpaceId = useSpaceStore((s) => s.activeSpaceId);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const live = useMemo(() => isTaskLive(activeTask), [activeTask]);
 
@@ -105,6 +107,7 @@ export function useProjectOutputFiles(
             const listRes = await fetchGet('/files', {
               project_id: projectId,
               email,
+              ...(activeSpaceId ? { space_id: activeSpaceId } : {}),
             });
             if (Array.isArray(listRes)) {
               nextFiles = normalizeRemoteFiles(listRes, baseURL);
@@ -141,7 +144,7 @@ export function useProjectOutputFiles(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [email, host?.ipcRenderer, live, projectId, taskId]);
+  }, [activeSpaceId, email, host?.ipcRenderer, live, projectId, taskId]);
 
   return files;
 }

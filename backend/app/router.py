@@ -24,6 +24,7 @@ from fastapi import Depends, FastAPI
 from app.auth import get_brain_auth_context
 from app.controller import (
     chat_controller,
+    config_controller,
     file_controller,
     health_controller,
     mcp_controller,
@@ -107,6 +108,11 @@ def register_routers(app: FastAPI, prefix: str = "") -> None:
             "router": workspace_controller.router,
             "tags": ["workspace"],
             "description": "Space-level local workspace binding",
+        },
+        {
+            "router": config_controller.router,
+            "tags": ["config"],
+            "description": "Runtime env var management (env-write bridge for web mode)",
         },
     ]
 

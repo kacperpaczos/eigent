@@ -517,11 +517,25 @@ export const useSpaceStore = create<SpaceStore>()(
               !state.activeSpaceId ||
               state.activeSpaceId === localLegacyId ||
               !nextSpaces[state.activeSpaceId];
+
+            // Prune project data for spaces that no longer exist on the server
+            const nextProjectsBySpaceId: Record<string, Record<string, SpaceProjectMeta>> = {};
+            const nextProjectIdIndex: Record<string, string> = {};
+            for (const [spaceId, projects] of Object.entries(state.projectsBySpaceId)) {
+              if (!nextSpaces[spaceId]) continue;
+              nextProjectsBySpaceId[spaceId] = projects;
+              for (const projectId of Object.keys(projects)) {
+                nextProjectIdIndex[projectId] = spaceId;
+              }
+            }
+
             return {
               spaces: nextSpaces,
               activeSpaceId: shouldAdoptServerLegacy
                 ? serverLegacyId
                 : state.activeSpaceId,
+              projectsBySpaceId: nextProjectsBySpaceId,
+              projectIdIndex: nextProjectIdIndex,
             };
           });
 

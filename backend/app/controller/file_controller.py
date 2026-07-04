@@ -354,6 +354,49 @@ async def stream_file(
     )
 
 
+@router.get("/files/preview-html")
+async def preview_file_as_html(
+    path: str = Query(..., description="Relative path from project root"),
+    project_id: str = Query(..., description="Project ID"),
+    email: str = Query(..., description="User email"),
+    space_id: str | None = Query(None, description="Optional Space ID"),
+    user_id: str | None = Query(None, description="Optional canonical user ID"),
+):
+    """
+    Convert XLSX/CSV/DOCX/PPTX to an HTML string for in-browser preview.
+    Mirrors the Electron open-file IPC handler for web/Docker mode.
+    """
+    from app.utils.file_converters import PREVIEWABLE_EXTENSIONS, to_html
+
+    if not path or not project_id or not email:
+        raise HTTPException(
+            status_code=400,
+            detail="path, project_id and email are required",
+        )
+    project_root = _resolve_file_root(email, project_id, space_id, user_id)
+    try:
+        resolved = resolve_under_base(path, str(project_root.resolve()))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail="Invalid path") from e
+    p = Path(resolved)
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    ext = p.suffix.lower().lstrip(".")
+    if ext not in PREVIEWABLE_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Format {ext!r} not supported for HTML preview",
+        )
+    try:
+        html_content = await run_in_threadpool(to_html, str(p))
+    except Exception as e:
+        file_logger.warning("preview-html conversion failed for %s: %s", p, e)
+        raise HTTPException(
+            status_code=500, detail=f"Conversion failed: {e}"
+        ) from e
+    return {"content": html_content, "filename": p.name, "type": "html"}
+
+
 @router.get("/files/preview/{email}/{project_id}/{file_path:path}")
 async def preview_file(
     email: str,
